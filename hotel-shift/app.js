@@ -38,6 +38,64 @@ const themes=['Подбор и адаптация','Управление раб�
 let run=null, current=0, sound=false, audioCtx, roster=[];
 const storage=new URLSearchParams(location.search).has('demo')?'riviera:demo:2':'riviera:shift:2';
 const save=()=>{try{if(run)sessionStorage.setItem(storage,JSON.stringify(run));else sessionStorage.removeItem(storage)}catch{}};
+// При локальном запуске и в демонстрации данные остаются на устройстве.
+const onlineShift = location.origin==='https://foodhacklab-pitanie.github.io'
+  && !new URLSearchParams(location.search).has('demo');
+const apiEndpoints=[
+ 'https://tcewuejwkukwdvlelrmk.supabase.co/functions/v1/hotel-shift-stats',
+ 'https://tcewuejwkukwdvlelrmk.functions.supabase.co/hotel-shift-stats'
+];
+async function requestStats(action,fields){
+ if(!onlineShift)throw Error('Сервис доступен на сайте игры.');
+ for(const url of apiEndpoints){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    body:JSON.stringify({...fields,action}),credentials:'omit',referrerPolicy:'no-referrer',
+    redirect:'error',cache:'no-store',signal:controller.signal,keepalive:action==='submit'});
+   const data=await response.json();
+   if(response.ok&&data&&(data.ok===true||Array.isArray(data.rows)))return data;
+   if([400,401,403,409,429].includes(response.status)&&data?.error)
+    throw Object.assign(Error(data.error),{status:response.status});
+  }catch(e){if(e.status)throw e}
+  finally{clearTimeout(timeout)}
+ }
+ throw Error('Нет связи с ведомостью. Проверьте подключение и повторите попытку.');
+}
+const cleanAnswer=s=>s.trim().replace(/\s+/g,' ');
+const flagsFor=attempt=>plans[attempt.v].flat().map(id=>attempt.records.find(r=>r.id===id)?.ok?'1':'0').join('');
+const totalsFor=(v,flags)=>labels.map((_,k)=>plans[v].flat().reduce((sum,id,i)=>sum+(bank[id].indicator===k?Number(flags[i]):0),0));
+const rowSummary=(n,letter,variant,total,parts,stamp)=>
+ 'Ривьера · № '+n+' '+letter+' · Вариант '+variant+' · '+total+'/12 · '+parts.map((n,i)=>labels[i]+' '+n+'/3').join(' · ')+' · '+stamp;
+let sending=null;
+function deliveryStatus(){
+ const status=$('#delivery');
+ if(!status||!run)return;
+ if(run.delivery==='sent'){
+  status.innerHTML=icon('check',18)+' <strong>Результат и решение переданы преподавателю.</strong>';
+ }else if(onlineShift&&run.delivery==='pending'){
+  status.textContent='Передаём результат преподавателю…';
+ }else{
+  const retry=onlineShift&&run.delivery==='failed';
+  status.innerHTML=(retry?'Нет подтверждения отправки. ':'')+'Сохраните отчёт или скопируйте весь итог и передайте преподавателю.'+
+   (retry?' <button class="inspect" data-action="retry">Отправить ещё раз</button>':'');
+ }
+}
+async function deliver(){
+ if(!onlineShift||run?.phase!=='end'||!['pending','failed'].includes(run.delivery)||sending===run.finished)return;
+ const attempt=run;
+ sending=attempt.finished;
+ attempt.delivery='pending';save();deliveryStatus();
+ try{
+  const data=await requestStats('submit',{n:attempt.n,letter:attempt.letter,variant:attempt.v+1,finished:attempt.finished,
+    flags:flagsFor(attempt),answer:cleanAnswer(attempt.decision)});
+  if(data.ok!==true)throw Error();
+  attempt.delivery='sent';
+ }catch{attempt.delivery='failed'}
+ if(sending===attempt.finished)sending=null;
+ if(run===attempt){save();deliveryStatus()}
+}
+
 function sfx(hit){
   if(!sound)return;
   try{
@@ -69,8 +127,8 @@ function modal(title,html,kind=''){
 }
 function help(){
   modal('Как играть',`<p>Вы управляете персоналом курорта «Ривьера». В каждой из трёх служб примите четыре решения. Затем решите одну ситуационную задачу своими словами.</p>
-  <ol><li>Введите номер по списку и первую букву фамилии. Номеру соответствует один из пяти вариантов.</li><li>Нажмите на метку, чтобы выбрать первую локацию, или начните с гранд-отеля. После четырёх решений вы получите ключ. За четыре верных ответа служба вручит золотой ключ, за три — серебряный, за остальные результаты — бронзовый.</li><li>За полностью верный ответ начисляется один балл. Если в задании несколько ответов, пар или частей, верными должны быть все. В заданиях на термин можно открыть подсказку. После проверки изменить ответ нельзя.</li><li>В финале напишите два-три предложения. Подсказка поможет построить ответ. Преподаватель оценит его отдельно по двум критериям. Максимум за тест — 12 баллов, за решение ситуации — 2.</li><li>Передайте преподавателю весь скопированный итог или файл отчёта. Повторная смена откроет следующий вариант.</li></ol>
-  <p>Лимита времени нет. Прогресс сохраняется при обновлении страницы в этой вкладке, если браузер разрешает хранение данных. Результаты автоматически никуда не отправляются.</p>
+  <ol><li>Введите номер по списку и первую букву фамилии. Номеру соответствует один из пяти вариантов.</li><li>Нажмите на метку, чтобы выбрать первую локацию, или начните с гранд-отеля. После четырёх решений вы получите ключ. За четыре верных ответа служба вручит золотой ключ, за три — серебряный, за остальные результаты — бронзовый.</li><li>За полностью верный ответ начисляется один балл. Если в задании несколько ответов, пар или частей, верными должны быть все. В заданиях на термин можно открыть подсказку. После проверки изменить ответ нельзя.</li><li>В финале напишите два-три предложения. Подсказка поможет построить ответ. Преподаватель оценит его отдельно по двум критериям. Максимум за тест — 12 баллов, за решение ситуации — 2.</li><li>${onlineShift?'В финале нажмите «Завершить и отправить». Дождитесь подтверждения отправки.':'Передайте преподавателю весь скопированный итог или файл отчёта.'} Повторная смена откроет следующий вариант.</li></ol>
+  <p>Лимита времени нет. Прогресс сохраняется при обновлении страницы в этой вкладке, если браузер разрешает хранение данных. ${onlineShift?'Если отправить результат не удастся, сохраните отчёт и передайте преподавателю.':'Результаты никуда не отправляются.'}</p>
   <p class="fine">БТ 43.03.03 ГД Б1ВФ6 · Управление персоналом гостиничной индустрии. Профиль «Гостинично-ресторанная деятельность». Компетенции ПК-1 и УК-6.</p><button class="primary" data-action="close">Понятно ${icon('check')}</button>`);
 }
 function pins(){
@@ -94,6 +152,7 @@ function home(){
       </div>
       <div class="formError" role="alert"></div>
       <button type="submit" class="primary launch">${icon('key',24)}<span>Начать смену</span>${icon('next',23)}</button>
+      ${onlineShift?'<p class="privacy">В конце вы сможете передать преподавателю результат и решение. Фамилию целиком указывать не нужно.</p>':''}
     </form>
     <div id="startpoint" aria-live="polite"></div>
     </section>
@@ -246,7 +305,9 @@ function writeCase(){
  <textarea id="decision" name="decision" maxlength="900" rows="5" placeholder="Моё решение…" aria-describedby="manual" required>${esc(run.draft)}</textarea>
  <div class="noteRow"><small id="manual">Преподаватель проверит ответ отдельно от теста.</small><small id="nchars"></small></div>
  <div role="alert" id="writtenError"></div>
- <button type="submit" class="primary">Завершить смену ${icon('check')}</button>
+ ${onlineShift?`<p class="transfer">Преподаватель получит ваш номер, букву фамилии, вариант, время завершения, результаты по заданиям и текст решения. Не указывайте в ответе личные данные.</p>
+ <button type="submit" class="primary">Завершить и отправить ${icon('check')}</button>
+ <button type="submit" value="without" class="skipSend">Завершить без отправки</button>`:`<button type="submit" class="primary">Завершить смену ${icon('check')}</button>` }
  </form></article></section>`);
  const field=$('#decision');
  const edit=()=>{
@@ -268,6 +329,7 @@ function writeCase(){
   run.decision=answer;
   delete run.draft;
   run.finished=Date.now();
+  run.delivery=onlineShift&&e.submitter?.value!=='without'?'pending':'manual';
   results();
  };
 }
@@ -282,8 +344,8 @@ function practiceOutcome(){
 }
 function copyText(){
  const stamp=new Date(run.finished).toISOString();
- const summary='Ривьера · № '+run.n+' '+run.letter+' · Вариант '+(run.v+1)+' · '+score(run.records)+'/12 · '+totals().map((n,i)=>labels[i]+' '+n+'/3').join(' · ')+' · '+stamp;
- return [summary,'Задача · '+practice[run.v].title,'Решение · '+run.decision.replace(/\s+/g,' ')].join('\n');
+ const summary=rowSummary(run.n,run.letter,run.v+1,score(run.records),totals(),stamp);
+ return [summary,'Задача · '+practice[run.v].title,'Решение · '+cleanAnswer(run.decision),'Итоги по заданиям · '+flagsFor(run)].join('\n');
 }
 function report(){
  const q=practice[run.v];
@@ -300,7 +362,7 @@ function download(filename,data,mime){
 }
 async function copyReport(){
  const value=copyText();
- try{await navigator.clipboard.writeText(value);$('#copied').textContent='Скопированы все три строки. Передайте их преподавателю.'}
+ try{await navigator.clipboard.writeText(value);$('#copied').textContent='Итог и решение скопированы.'}
  catch{modal('Итог смены','<p>Скопируйте весь текст для преподавателя, включая решение задачи.</p><textarea readonly rows="5">'+esc(value)+'</textarea>');$('dialog textarea').select()}
 }
 function results(){
@@ -312,40 +374,180 @@ function results(){
  ${collected()}<div class="breakdown">${totals().map((n,i)=>`<div><small>${labels[i]}</small><b>${n} / 3</b><span>${themes[i]}</span><div class="bar"><div style="width:${100*n/3}%"></div></div></div>`).join('')}</div>
  <p>${missed.length?'Разбор ошибок доступен в журнале смены.':'Все ответы в тесте верны.'} Ситуационную задачу преподаватель проверит отдельно и выставит от 0 до 2 баллов.</p>
  ${practiceOutcome()}
- <p class="sendNote">Передайте преподавателю файл отчёта или скопируйте итог целиком. В него входит и письменный ответ.</p>
+ <div class="sendNote" id="delivery" role="status"></div>
  <div class="actions"><button class="primary" data-action="download">${icon('save')}Сохранить отчёт</button><button class="secondary" data-action="copy">${icon('copy')}Скопировать итог</button></div>
  <small id="copied" aria-live="polite"></small>
  <h3>Журнал смены</h3><p class="fine">Откройте вопрос, чтобы увидеть ответ и источник. БТ — база тестовых заданий, ОМ — оценочные материалы дисциплины.</p>
  ${run.records.map((r,k)=>{const q=bank[r.id];return `<details><summary class="${r.ok?'pass':'fail'}">${icon(r.ok?'check':'close',18)}<span>${k+1}. ${q.title}</span><small>${labels[q.indicator]}</small></summary><p>${q.situation}</p>${q.tasks.length===1?'<p>'+q.tasks[0].ask+'</p>':''}${answerDetails(q,r)}<p>${q.why}</p><p class="fine">Источник — ${q.source}</p></details>`}).join('')}
  <div class="actions"><button class="secondary" data-action="leave">Другой участник</button><button class="primary" data-action="repeat">Следующая смена ${icon('next')}</button></div></section>`);
+ deliveryStatus();
+ if(run.delivery==='pending')deliver();
 }
 function confirmLeave(repeat){
- modal(repeat?'Следующая смена':'Выйти из смены?',`<p>${run.phase==='end'?'Сохраните отчёт перед выходом. При переходе текущий итог закроется.':'На этом устройстве текущий прогресс будет сброшен.'}</p><div class="actions"><button data-action="close" class="secondary">Остаться</button><button class="primary" data-action="${repeat?'repeatYes':'leaveYes'}">${repeat?'Начать':'Выйти'}</button></div>`);
+ modal(repeat?'Следующая смена':'Выйти из смены?',`<p>${run.phase==='end'?'При переходе текущий итог закроется. Если подтверждения отправки ещё нет, сохраните отчёт.':'На этом устройстве текущий прогресс будет сброшен.'}</p><div class="actions"><button data-action="close" class="secondary">Остаться</button><button class="primary" data-action="${repeat?'repeatYes':'leaveYes'}">${repeat?'Начать':'Выйти'}</button></div>`);
+}
+let session=null;
+const topbar=()=>`<header>${brand}<a class="ghost" href="./">К игре ${icon('next',17)}</a></header>`;
+const showQR=`<a class="classlink" href="classroom.html" target="_blank" rel="noopener">${icon('map',17)} QR-код для группы</a>`;
+const compareRows=(a,b)=>Number(a[1])-Number(b[1])||a[2].localeCompare(b[2],'ru')||b[9].localeCompare(a[9]);
+const identity=r=>[r[1],r[2],r[3],r[9]].join('|');
+const asMask=review=>review?Number(review[0])+2*Number(review[1]):null;
+function fromServer(item){
+ const {n,letter,variant,finished,answer,flags,review,id}=item;
+ const stamp=new Date(finished).toISOString();
+ const parts=totalsFor(variant-1,flags),total=parts.reduce((a,b)=>a+b,0);
+ const row=[rowSummary(n,letter,variant,total,parts,stamp),...[n,letter,variant,total,...parts,stamp].map(String)];
+ return Object.assign(row,{answer,flags,remote:Number(id),review:review==null?null:[!!(review&1),!!(review&2)]});
+}
+async function loadAttempts(key,after=0){
+ const rows=[];
+ for(;;){
+  const page=await requestStats('read',{key,after});
+  if(!Array.isArray(page.rows))throw Error('Не удалось загрузить ведомость.');
+  rows.push(...page.rows.map(fromServer));
+  if(!page.more)return rows;
+  if(!(rows.at(-1)?.remote>after))throw Error('Не удалось загрузить всю ведомость.');
+  after=rows.at(-1).remote;
+ }
+}
+function lockStats(){
+ if(session)clearInterval(session.timer);
+ session=null;roster=[];
+ if(dialog.open)dialog.close();
+ dialog.innerHTML='';
 }
 function teacher(){
- page('inside',`<header>${brand}<a class="ghost" href="./">К игре ${icon('next',17)}</a></header>
- <section class="sheet teacher"><div class="mini">43.03.03 · Гостиничное дело</div><h2>Ведомость группы</h2>
- <a class="classlink" href="classroom.html" target="_blank" rel="noopener">Показать QR-код группе ${icon('next',17)}</a>
- <p>Попросите студентов нажать «Скопировать итог» и прислать текст целиком или передать вам файл отчёта. Вставьте итоги вместе или выберите сразу несколько файлов. В каждой строке нажмите «Проверить», чтобы прочитать письменное решение и отметить выполненные критерии.</p>
- <textarea id="importText" rows="4" aria-label="Итоги студентов" placeholder="Вставьте сюда итоги вместе с письменными ответами"></textarea>
+ lockStats();
+ document.title='Статистика преподавателя · Большая смена';
+ page('inside',`${topbar()}
+ <section class="sheet access">
+ <div class="accessPhoto"><span>Большая смена</span></div>
+ <div class="accessForm">
+ <div class="mini">43.03.03 · Гостиничное дело</div><h2>Статистика преподавателя</h2>
+ <p>Откройте результаты группы, разберите ошибки и проверьте письменные решения студентов.</p>
+ ${onlineShift?`<form id="authorize" autocomplete="off">
+ <label for="entryKey">Ключ преподавателя</label>
+ <input id="entryKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Вставьте ключ из файла" maxlength="90">
+ <div class="entryActions"><button type="submit" class="primary" id="enter">${icon('key')}Открыть</button>
+ <label class="secondary">Выбрать файл<input type="file" class="upload" id="keyFile" accept=".txt,text/plain"></label></div>
+ <div id="entryError" role="alert"></div>
+ <p class="fine">Можно выбрать файл Riviera-key.txt. При выходе ключ и ведомость удаляются из памяти вкладки.</p>
+ </form>`:'<p>В локальной версии доступны отчёты из файлов и буфера обмена.</p>'}
+ <div class="accessLinks"><button class="classlink" data-action="loginLocal">Разобрать свои отчёты без входа</button>${showQR}</div>
+ </div></section>`);
+ if(!onlineShift)return;
+ const form=$('#authorize'),field=$('#entryKey'),error=$('#entryError'),file=$('#keyFile'),submit=$('#enter');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(submit.disabled)return;
+  const key=field.value.trim();
+  field.value='';
+  if(!/^riv_[0-9a-f]{48}$/.test(key)){error.textContent='Вставьте ключ целиком или выберите файл Riviera-key.txt.';return}
+  submit.disabled=file.disabled=field.disabled=true;error.textContent='Загружаем результаты…';
+  try{
+   const rows=await loadAttempts(key);
+   if(form===$('#authorize'))dashboard(key,rows);
+  }catch(err){error.textContent=err.message}
+  finally{submit.disabled=file.disabled=field.disabled=false}
+ };
+ file.onchange=async()=>{
+  const source=file.files[0];if(!source)return;
+  try{
+   if(source.size>512)throw Error();
+   field.value=(await source.text()).trim();
+   if(form===$('#authorize'))form.requestSubmit();
+  }catch{error.textContent='Выберите текстовый файл с ключом.'}
+  file.value='';
+ };
+}
+function dashboard(key,rows=[]){
+ lockStats();
+ roster=rows.sort(compareRows);
+ session={key,busy:false,grading:false,last:roster.reduce((id,r)=>Math.max(id,r.remote),0)};
+ page('inside',`${topbar()}<section class="sheet teacher">
+ <div class="dashTitle"><div><div class="mini">Большая смена · 43.03.03</div><h2>Статистика группы</h2></div>${showQR}</div>
+ <div class="syncLine"><span id="sync" role="status"></span>
+ ${key?`<button class="inspect" id="refresh" data-action="refresh">Обновить</button>`:''}
+ <button data-action="logout">${icon('exit',17)}${key?'Выйти':'Ко входу'}</button></div>
+ <div class="filters">
+ <label>Дата по Москве<input type="date" id="day"></label>
+ <label>Вариант<select id="variant"><option value="">Все</option>${plans.map((_,v)=>'<option value="'+(v+1)+'">№ '+(v+1)+'</option>').join('')}</select></label>
+ <label>Попытки<select id="mode"><option value="">Все попытки</option><option value="latest">Последняя у каждого</option></select></label>
+ <label>Участник<input type="search" placeholder="№ или буква" id="findStudent" autocomplete="off"></label>
+ <button class="inspect" data-action="resetFilters">Сбросить</button></div>
+ <div id="overview"></div>
+ <div id="table"></div>
+ <div id="analysis"></div>
+ <details class="clue importPanel" ${key?'':'open'}><summary>${icon('list',19)}Добавить отчёты вручную</summary>
+ <p>Вставьте скопированные итоги или выберите файлы студентов. Повторная загрузка того же отчёта не создаёт новую попытку.</p>
+ <textarea id="importText" rows="3" aria-label="Итоги студентов" placeholder="Ривьера · № …"></textarea>
  <div class="actions"><button class="primary" data-action="add">Добавить итоги</button>
  <label class="secondary">Выбрать отчёты<input class="upload" id="upload" type="file" accept=".txt,text/plain" multiple></label></div>
- <p id="status" role="status"></p><div id="table"></div>
- <p class="fine">Тест — до 12 баллов, по 3 за каждый индикатор. Ситуационная задача — отдельно до 2 баллов. Для отчётов без решения появится отметка «Нет текста». Данные хранятся только в памяти этой страницы. Скачайте ведомость до перезагрузки или закрытия вкладки. Игра не проверяет личность участника и подлинность присланного отчёта.</p></section>`);
+ <p class="fine">Добавленные вручную отчёты и оценки к ним сохраняются только в этой вкладке. Скачайте CSV перед выходом.</p></details>
+ <p id="status" role="status"></p>
+ <p class="fine method">Участника определяют по номеру и букве фамилии. Если в разных группах они совпадают, выберите дату занятия. Время указано по Москве. Тест и письменная задача оцениваются отдельно. Игра не проверяет личность участника и подлинность отчёта.</p></section>`);
+ const active=session;
  $('#upload').onchange=async e=>{
   let content='',bad=0;
   for(const file of e.target.files){
    try{if(file.size>100000)throw Error();const raw=await file.text();if(!raw.includes('Ривьера · №'))bad++;else content+='\n'+raw}catch{bad++}
   }
-  addRows(content,bad);e.target.value='';
+  if(session===active)addRows(content,bad);e.target.value='';
  };
+ for(const id of filters)$('#'+id).oninput=drawRoster;
+ drawRoster();syncTime();
+ if(key)session.timer=setInterval(()=>{if(!document.hidden&&!dialog.open)refreshStats(true)},30000);
+}
+function syncTime(){
+ $('#sync').textContent=session?.key?'Проверено в '+new Date().toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' мск · Автообновление каждые 30 с':'Локальная ведомость · Данные только из ваших отчётов';
+}
+async function refreshStats(automatic){
+ const s=session;
+ if(!s?.key||s.busy||s.grading)return;
+ s.busy=true;
+ $('#refresh').disabled=true;
+ if(!automatic)$('#sync').textContent='Загружаем результаты…';
+ try{
+  const rows=await loadAttempts(s.key,automatic?s.last:0);
+  if(s!==session||s.grading||dialog.open)return;
+  if(rows.length||!automatic){
+   const incoming=new Map(rows.map(r=>[identity(r),r]));
+   roster=roster.filter(r=>(automatic||!r.remote)&&!incoming.has(identity(r))).concat(rows).sort(compareRows);
+   s.last=roster.reduce((id,r)=>Math.max(id,r.remote||0),0);
+   drawRoster();
+  }
+  syncTime();
+ }catch(err){
+  if(s!==session)return;
+  if(err.status===401){teacher();$('#entryError').textContent=err.message;return}
+  $('#sync').textContent='Не удалось обновить. Показаны ранее загруженные данные.';
+ }finally{if(s===session){s.busy=false;$('#refresh').disabled=false}}
+}
+const filters=['day','variant','mode','findStudent'];
+function resetFilters(){
+ for(const id of filters)$('#'+id).value='';
  drawRoster();
+}
+const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+const stampFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'medium'});
+const participant=r=>r[1]+r[2];
+function visibleRows(){
+ const [day,variant,mode,find]=filters.map(id=>$('#'+id)?.value||'');
+ const query=find.replace(/[\s№.]/g,'').toUpperCase();
+ const rows=roster.filter(r=>(!day||dayFormat.format(new Date(r[9]))===day)&&(!variant||r[3]===variant)&&participant(r).includes(query));
+ if(mode!=='latest')return rows;
+ const latest=new Map();
+ for(const row of rows){
+  const key=participant(row);
+  if(!latest.has(key)||latest.get(key)[9]<row[9])latest.set(key,row);
+ }
+ return [...latest.values()];
 }
 function addRows(input,bad=0){
  // Первая строка совпадает с форматом первой версии. Решение привязано к варианту и времени попытки.
  const regex=/Ривьера · № ([1-9]\d{0,4}) ([А-ЯЁA-Z]) · Вариант ([1-5]) · (\d{1,2})\/12 · ПК-1\.1 ([0-3])\/3 · ПК-1\.2 ([0-3])\/3 · УК-6\.1 ([0-3])\/3 · УК-6\.2 ([0-3])\/3 · (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)/;
  let added=0,duplicates=0,updated=0;
- const blocks=input.replace(/\r\n?/g,'\n').split(/\n(?=[^\n]*?Ривьера · № )/);
+ const blocks=input.replace(/\r\n?/g,'\n').split(/\n(?=[^\n]*?Ривьера · № [1-9]\d* [А-ЯЁA-Z] · Вариант )/);
  for(const block of blocks){
   if(!block.includes('Ривьера · №'))continue;
   const m=regex.exec(block);
@@ -355,26 +557,42 @@ function addRows(input,bad=0){
   const match=note.match(/^Задача · ([^\n]+)\nРешение · ([^\n]+)/);
   const answer=match?.[2].trim()||'';
   if(note.startsWith('Задача ·')&&(!match||match[1].trim()!==q.title||answer.length>900)){bad++;continue}
-  const old=roster.find(r=>r[0]===m[0]);
+  const v=+m[3]-1;
+  const binary=note.match(/^Итоги по заданиям · ([01]{12})[ \t]*$/m);
+  let flags=binary?.[1]||'';
+  if(!flags&&note.includes('Тестовые задания')){
+   const lines=new Set(note.split('\n').map(s=>s.trim()));
+   flags=plans[v].flat().map((id,k)=>{
+    const ref=sites[Math.floor(k/4)].name+' — '+bank[id].title+' — ';
+    return lines.has(ref+'1 балл')?'1':lines.has(ref+'0 баллов')?'0':'';
+   }).join('');
+   if(flags.length!==12)flags='';
+  }
+  if(flags&&totalsFor(v,flags).some((n,i)=>n!==+m[i+5])){
+   if(binary){bad++;continue}
+   flags='';
+  }
+  const row=Array.from(m);Object.assign(row,{answer,review:null,flags});
+  const old=roster.find(r=>identity(r)===identity(row));
   if(old){
-   if(answer&&!old.answer){old.answer=answer;updated++}
-   else if(answer&&old.answer!==answer)bad++;
-   else duplicates++;
+   if(row[0]!==old[0]||(answer&&old.answer&&old.answer!==answer)||(flags&&old.flags&&old.flags!==flags)){bad++;continue}
+   if((answer&&!old.answer)||(flags&&!old.flags)){
+    old.answer||=answer;old.flags||=flags;updated++;
+   }else duplicates++;
    continue;
   }
-  const row=Array.from(m);row.answer=answer;row.review=null;
   roster.push(row);added++;
  }
  $('#status').textContent=added||duplicates||updated||bad?`Добавлено — ${added}. Дополнено — ${updated}. Повторов — ${duplicates}. Некорректных отчётов — ${bad}.`:'Не найдено итогов. Скопируйте текст из игры целиком.';
  if((added||updated)&&!bad)$('#importText').value='';
- roster.sort((a,b)=>Number(a[1])-Number(b[1])||a[9].localeCompare(b[9]));drawRoster();
+ roster.sort(compareRows);drawRoster();
 }
-const heading=['№','Буква','Вариант','Тест из 12','Процент',...labels,'Завершено'];
-const values=r=>[...r.slice(1,5),Math.round(Number(r[4])*100/12)+'%',...r.slice(5,9),new Date(r[9]).toLocaleString('ru-RU')];
+const heading=['№','Буква','Вариант','Тест из 12','Процент',...labels,'Завершено (мск)'];
+const values=r=>[...r.slice(1,5),Math.round(Number(r[4])*100/12)+'%',...r.slice(5,9),stampFormat.format(new Date(r[9]))];
 const grade=r=>r.review?r.review.filter(Boolean).length:null;
 function review(i){
  const r=roster[i];
- if(!r?.answer)return;
+ if(!r?.answer||session?.grading)return;
  const q=practice[+r[3]-1];
  modal('Проверка решения',`
  <p class="mini">№ ${r[1]} · ${r[2]} · Вариант ${r[3]}</p>
@@ -383,24 +601,117 @@ function review(i){
  <details class="clue"><summary>Пример решения</summary><p>${q.example}</p><p class="fine">${q.source}</p></details>
  <p>Отметьте выполненные критерии. Каждый даёт один балл. Допустимы другие обоснованные решения.</p>
  <form id="rubric">${q.criteria.map((c,k)=>`<label class="option"><input type="checkbox" name="c${k}" ${r.review?.[k]?'checked':''}><span class="tick">${icon('check',15)}</span><span>${c}</span></label>`).join('')}
- <button class="primary" type="submit">Сохранить оценку ${icon('check')}</button></form>`,'grading');
- $('#rubric').onsubmit=e=>{
+ <p class="fine">${r.remote?'Оценка сохранится в ведомости группы.':'Это ручной импорт. Сохраните ведомость в CSV перед выходом.'}</p>
+ <div id="gradeError" role="alert"></div>
+ <button id="gradeButton" class="primary" type="submit">Сохранить оценку ${icon('check')}</button></form>`,'grading');
+ $('#rubric').onsubmit=async e=>{
   e.preventDefault();
-  r.review=q.criteria.map((_,k)=>e.target.elements['c'+k].checked);
-  dialog.close();drawRoster();
+  const marking=q.criteria.map((_,k)=>e.target.elements['c'+k].checked);
+  const active=session;
+  if(r.remote){
+   if(!active?.key||active.grading)return;
+   active.grading=true;
+   const btn=$('#gradeButton'),error=$('#gradeError');
+   btn.disabled=true;error.textContent='Сохраняем оценку…';
+   try{
+    const result=await requestStats('review',{id:r.remote,key:active.key,review:asMask(marking),previous:asMask(r.review)});
+    if(!result.ok)throw Error('Не удалось сохранить оценку.');
+    if(session!==active)return;
+   }catch(err){
+    error.textContent=err.message;
+    if(session===active)$('#status').textContent='Оценка не сохранена. '+err.message;
+    return;
+   }finally{active.grading=false;btn.disabled=false}
+  }
+  r.review=marking;
+  if($('#rubric')===e.target)dialog.close();
+  drawRoster();
   $('#status').textContent='Задача участника № '+r[1]+' '+r[2]+' проверена. Результат — '+grade(r)+' из 2.';
  };
 }
+const questions=plans.flat(2);
+const percent=(n,d)=>d?Math.round(100*n/d)+'%':'—';
+const decimal=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:1});
+function aggregate(rows){
+ const items=new Map();
+ let total=0,pending=0,assessed=0,marks=0,detailed=0;
+ const parts=[0,0,0,0];
+ for(const r of rows){
+  total+=Number(r[4]);
+  parts.forEach((_,i)=>parts[i]+=Number(r[5+i]));
+  if(r.review){marks+=grade(r);assessed++}
+  else if(r.answer)pending++;
+  if(!r.flags)continue;
+  detailed++;
+  plans[+r[3]-1].flat().forEach((id,k)=>{
+   if(!items.has(id))items.set(id,{id,n:0,wrong:0,v:r[3],site:Math.floor(k/4)});
+   const item=items.get(id);item.n++;if(r.flags[k]==='0')item.wrong++;
+  });
+ }
+ const errors=[...items.values()].filter(item=>item.wrong).sort((a,b)=>b.wrong/b.n-a.wrong/a.n||b.wrong-a.wrong||questions.indexOf(a.id)-questions.indexOf(b.id));
+ return {people:new Set(rows.map(participant)).size,count:rows.length,total,parts,pending,assessed,marks,detailed,errors};
+}
+function questionDetail(index){
+ const q=bank[questions[index]];if(!q)return;
+ modal('Разбор задания',`<p class="mini">${labels[q.indicator]} · ${themes[q.indicator]}</p><h3>${q.title}</h3>
+ <p>${q.situation}</p>${q.tasks.map(t=>`<p><strong>${t.ask}</strong></p>${t.kind==='pairs'?t.pairs.map(pair=>'<p>'+pair.join(' = ')+'</p>').join(''):'<p>'+t.ok.join(t.kind==='word'?' или ':', ')+'</p>'}`).join('')}
+ <p class="quote">${q.why}</p><p class="fine">${q.source}</p>`,'grading');
+}
+function attemptDetail(index){
+ const r=roster[index];
+ if(!r?.flags)return;
+ modal('Задания смены',`<p>№ ${r[1]} ${r[2]} · Вариант ${r[3]} · ${r[4]} из 12</p>
+ ${plans[+r[3]-1].map((group,i)=>`<h3>${sites[i].name}</h3>${group.map((id,k)=>`<div class="audit ${r.flags[i*4+k]==='1'?'pass':'fail'}">${icon(r.flags[i*4+k]==='1'?'check':'close',17)} <span>${bank[id].title}</span><small>${labels[bank[id].indicator]}</small></div>`).join('')}`).join('')}`,'grading');
+}
+function overview(stats){
+ const {people,count,total,parts,pending,assessed,marks,detailed,errors}=stats;
+ const card=(title,value,note)=>`<div><span>${title}</span><strong>${value}</strong><small>${note}</small></div>`;
+ const mistakes=errors.map(t=>`<button class="mistake" data-action="questionDetail" data-site="${questions.indexOf(t.id)}">
+ <span>${bank[t.id].title}<small>Вариант ${t.v} · ${sites[t.site].name} · ${labels[bank[t.id].indicator]}</small></span>
+ <span>${percent(t.wrong,t.n)}<small>${t.wrong} из ${t.n}</small></span>${icon('next',16)}</button>`);
+ return `<div class="metrics">${card('Участники',people,'Попыток — '+count)}
+ ${card('Средний балл',count?decimal(total/count)+' / 12':'—',count?percent(total,count*12)+' верных ответов':'за тест')}
+ ${card('К проверке',pending,'Проверено — '+assessed)}
+ ${card('Средний балл',assessed?decimal(marks/assessed)+' / 2':'—','за проверенные решения')}</div>
+ ${count?`<div class="panels"><div><h3>Индикаторы</h3><p class="fine">Доля верных ответов по каждому индикатору</p>
+ ${parts.map((value,i)=>`<div class="measure"><div><b>${labels[i]}</b> ${themes[i]} <strong>${percent(value,count*3)}</strong></div><div class="bar"><div style="width:${100*value/(count*3)}%"></div></div></div>`).join('')}</div>
+ <div><h3>Где чаще ошибаются</h3><p class="fine">${detailed?'Доля ошибок и число неверных ответов. Нажмите на задание для разбора.':'В загруженных итогах есть только баллы по индикаторам.'}</p>
+ ${mistakes.slice(0,3).join('')|| (detailed?'<p class="noMistakes">По доступным заданиям ошибок нет.</p>':'')}
+ ${mistakes.length>3?'<details><summary><span>Ещё заданий — '+(mistakes.length-3)+'</span></summary>'+mistakes.slice(3).join('')+'</details>':''}
+ ${detailed<count?'<p class="fine">Доступна детализация для '+detailed+' из '+count+' попыток.</p>':''}</div></div>`:''}`;
+}
 function drawRoster(){
- $('#table').innerHTML=roster.length?`<h3>Попыток в ведомости — ${roster.length}</h3>
- <div class="gridScroll"><table><thead><tr>${[...heading.slice(0,4),'Задача из 2',...heading.slice(4)].map(v=>'<th>'+v+'</th>').join('')}<th></th></tr></thead><tbody>
- ${roster.map((r,i)=>{
-  const cells=values(r).map(v=>'<td>'+esc(v)+'</td>');
+ const rows=visibleRows();
+ const table=$('#table'),summary=$('#overview'),stats=aggregate(rows);
+ const expanded=summary.querySelector?.('details')?.open;
+ const oldScroll=table.querySelector?.('.gridScroll');
+ const previous=[oldScroll?.scrollLeft||0,oldScroll?.scrollTop||0];
+ summary.innerHTML=overview(stats);
+ if(expanded&&summary.querySelector('details'))summary.querySelector('details').open=true;
+ if(!rows.length){
+  table.innerHTML=`<div class="noRows">${icon('list',32)}<h3>${roster.length?'Нет совпадений':'Результатов пока нет'}</h3><p>${roster.length?'Измените фильтры или нажмите «Сбросить».':session?.key?'Когда студент нажмёт «Завершить и отправить», его результат появится здесь. Ранее сохранённые отчёты можно загрузить вручную.':'Добавьте файлы или вставьте скопированные итоги ниже.'}</p></div>`;
+  return;
+ }
+ const indices=new Map(roster.map((r,i)=>[r,i]));
+ table.innerHTML=`<div class="dashTitle rosterHead"><h3>Ведомость · ${rows.length}</h3><button data-action="csv" class="primary">${icon('save',19)}Скачать CSV</button></div>
+ <div class="gridScroll" role="region" tabindex="0" aria-label="Результаты по участникам"><table><thead><tr>
+ ${['Участник','Вариант','Тест','Задача из 2',...labels,'Завершено (мск)','Источник'].map(v=>'<th scope="col">'+v+'</th>').join('')}</tr></thead><tbody>
+ ${rows.map(r=>{
+  const i=indices.get(r);
   const task=r.answer?`<button class="inspect" data-action="review" data-site="${i}">${r.review?grade(r)+' / 2 · Изменить':'Проверить'}</button>`:'Нет текста';
-  cells.splice(4,0,'<td>'+task+'</td>');
-  return `<tr>${cells.join('')}<td><button class="remove" data-action="remove" data-site="${i}" aria-label="Удалить строку ${i+1}">${icon('close',17)}</button></td></tr>`;
- }).join('')}
- </tbody></table></div><button data-action="csv" class="primary">${icon('save')}Скачать ведомость CSV</button>`:'';
+  const gradeText=r[4]+' / 12 · '+percent(+r[4],12);
+  const test=r.flags?`<button class="inspect" data-action="attemptDetail" data-site="${i}">${gradeText}</button>`:gradeText;
+  return `<tr><th scope="row">№ ${r[1]} ${r[2]}</th><td>${r[3]}</td><td>${test}</td><td>${task}</td>
+  ${r.slice(5,9).map(num=>'<td>'+num+' / 3</td>').join('')}<td>${stampFormat.format(new Date(r[9]))}</td>
+  <td>${r.remote?'Из игры':`Вручную <button class="remove" data-action="remove" data-site="${i}" aria-label="Убрать отчёт № ${r[1]} ${r[2]} из вкладки">${icon('close',17)}</button>`}</td></tr>`;
+ }).join('')}</tbody></table></div>
+ <p class="fine">Нажмите на балл за тест, чтобы посмотреть задания. В CSV попадут только строки, которые соответствуют фильтрам.</p>`;
+ const grid=table.querySelector?.('.gridScroll');
+ if(grid){grid.scrollLeft=previous[0];grid.scrollTop=previous[1]}
+}
+if(typeof window!=='undefined'&&new URLSearchParams(location.search).has('teacher')){
+ window.addEventListener('pagehide',()=>{lockStats();app.innerHTML=''});
+ window.addEventListener('pageshow',e=>{if(e.persisted)teacher()});
 }
 function csvData(){
  const cell=v=>{
@@ -408,18 +719,19 @@ function csvData(){
   if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text))text="'"+text;
   return '"'+text.replace(/"/g,'""')+'"';
  };
- const rows=roster.map(r=>{
+ const rows=visibleRows().map(r=>{
   const q=practice[+r[3]-1];
-  return [...values(r),r.answer?q.title:'',r.answer,grade(r)??(r.answer?'Не проверено':'Нет текста'),...q.criteria.flatMap((c,i)=>[r.answer?c:'',r.review?Number(r.review[i]):''])];
+  return [...values(r),r.answer?q.title:'',r.answer,grade(r)??(r.answer?'Не проверено':'Нет текста'),...q.criteria.flatMap((c,i)=>[r.answer?c:'',r.review?Number(r.review[i]):'']),r.remote?'Из игры':'Ручной импорт',...plans[+r[3]-1].flat().map((id,i)=>r.flags?bank[id].title+' — '+r.flags[i]:'')];
  });
- return [[...heading,'Ситуационная задача','Ответ студента','Задача из 2','Критерий 1','Балл 1','Критерий 2','Балл 2'],...rows].map(row=>row.map(cell).join(';')).join('\r\n');
+ return [[...heading,'Ситуационная задача','Ответ студента','Задача из 2','Критерий 1','Балл 1','Критерий 2','Балл 2','Источник',...Array.from({length:12},(_,i)=>sites[Math.floor(i/4)].name+' · '+labels[i%4])],...rows].map(row=>row.map(cell).join(';')).join('\r\n');
 }
 const actions={
  sound:()=>{sound=!sound;const btn=$('#sound');btn.setAttribute('aria-pressed',String(sound));btn.setAttribute('aria-label',(sound?'Выключить':'Включить')+' звуки');btn.innerHTML=icon(sound?'sound':'mute',20);sfx(true)},
  help,close:()=>dialog.close(),spot:preview,go:i=>{dialog.close();move(i)},next,leave:()=>confirmLeave(false),repeat:()=>confirmLeave(true),
  leaveYes:()=>{dialog.close();home()},repeatYes:()=>{dialog.close();begin(run.n,run.letter,(run.v+1)%5,0)},
  download:()=>download('Riviera-'+run.n+'-'+run.letter+'-v'+(run.v+1)+'.txt',report(),'text/plain'),
- copy:copyReport,review,add:()=>addRows($('#importText').value),remove:i=>{roster.splice(i,1);drawRoster()},
+ copy:copyReport,retry:deliver,review,add:()=>addRows($('#importText').value),remove:i=>{if(roster[i]&&!roster[i].remote){roster.splice(i,1);drawRoster()}},
+ loginLocal:()=>dashboard(''),logout:teacher,refresh:()=>refreshStats(false),resetFilters,questionDetail,attemptDetail,
  csv:()=>download('Riviera.csv',csvData(),'text/csv')
 };
 document.addEventListener('click',e=>{
