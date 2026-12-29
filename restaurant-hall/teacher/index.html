@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#411c26">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Статистика смены · Практикум официанта</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css?v=4">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К основному содержанию</a>
+  <header class="masthead">
+    <div class="topbar">
+      <span class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 13h12m-14 4h16M12 7a2 2 0 0 1 2 2v1m-8 3a6 6 0 1 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 4v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <span>Практикум <strong>официанта</strong></span>
+      </span>
+      <a class="secondary teacher-game" href="../" target="_blank" rel="noopener noreferrer" aria-label="Открыть игру в новой вкладке">Открыть игру</a>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <section class="stats-login">
+      <h1>Статистика смены</h1>
+      <form id="teacher-login">
+        <label class="muted" for="teacher-key">Ключ преподавателя</label>
+        <input id="teacher-key" name="teacher-key" type="password" required maxlength="68" autocomplete="current-password" spellcheck="false">
+        <p id="error" class="form-error" role="alert"></p>
+        <button class="primary" type="submit">Открыть статистику</button>
+      </form>
+    </section>
+  </main>
+  <footer class="footer shell"><span>Подготовка зала к обслуживанию посетителей</span><span>Учебный практикум</span></footer>
+  <noscript>Для просмотра статистики включите JavaScript.</noscript>
+</body>
+</html>
