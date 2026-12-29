@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071d28">
+<title>Большая смена · Вход по QR-коду</title>
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+body{min-height:100svh;background:linear-gradient(90deg,#041b27f0,#061c27a8),url(assets/riviera.webp) center/cover fixed}
+main{width:min(1200px,93%);margin:auto;align-items:center;display:grid;grid-template-columns:1fr 430px;gap:4vw;padding-block:24px}
+section{text-align:center}
+.eyebrow{justify-content:center}
+.eyebrow:before{display:none}
+h1{font-size:clamp(45px,5.4vw,81px);line-height:1.1;margin:1.5vh 0 3vh}
+h1 i{display:inline}
+img{width:min(46vh,90vw,450px);aspect-ratio:1;background:#fff;border-radius:22px;display:block;margin:0 auto 3vh;box-shadow:0 8px 48px #0004}
+p{font-size:clamp(18px,1.6vw,24px);max-width:540px;margin:auto;text-wrap:balance}
+a{display:inline-flex;margin-top:17px;color:var(--gold);text-decoration:underline;text-underline-offset:5px}
+iframe{width:390px;max-width:100%;height:clamp(590px,88svh,830px);border:0;border-radius:26px;background:#061c27;outline:8px solid #07131c;box-shadow:0 0 0 10px #c6b89b,0 25px 100px #0009}
+@media(max-width:930px){main{display:flex;justify-content:center}iframe{display:none}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<div class="eyebrow">Управление персоналом · 43.03.03</div>
+<h1>Большая <i>смена</i></h1>
+<img alt="QR-код игры «Большая смена»" src="assets/qr.svg">
+<p>Наведите камеру на QR-код. В игре укажите номер по списку и первую букву фамилии.</p>
+<a href="./">Открыть игру</a>
+</section>
+<iframe title="Пример игры на телефоне" src="./?demo"></iframe>
+</main>
+</body>
+</html>

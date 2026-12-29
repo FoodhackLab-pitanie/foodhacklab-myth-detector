@@ -144,7 +144,12 @@ input:checked+.tick{background:#126c5f;border-color:#126c5f;color:white}
 input:checked+.tick svg{opacity:1}
 .pair{display:grid;grid-template-columns:1fr 12px 48%;border:0;padding:12px 0;gap:10px;background:none}
 .pair+.pair{border-top:1px solid #e7e0d2;border-radius:0;margin:0}
-.pair select{width:100%;padding:12px 8px;border:1px solid #c7c3b7;background:white;border-radius:8px;min-width:0}
+.pickbox{min-height:48px;position:relative;display:flex;align-items:center;border:1px solid #c7c3b7;background:white;border-radius:8px;padding:11px 26px 11px 10px;min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.pickbox:after{position:absolute;content:"";right:11px;top:calc(50% - 5px);height:7px;width:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+.pickbox.chosen{border-color:#268273;color:#13584d;background:#e8f5ed}
+.pickbox:focus-within{outline:2px solid #2694aa;outline-offset:2px}
+.pair select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+.classlink{color:#146559;text-decoration:underline;text-underline-offset:4px;padding:6px 0}
 .pair b{color:#ae732f}
 .entry input{border:0;padding:0;font-size:17px;min-width:0;width:100%;background:none;outline:none}
 .entry:focus-within{border-color:#238176;box-shadow:0 0 0 2px #23817633}
@@ -330,7 +335,7 @@ td,th{text-align:left;padding:10px 6px;border-bottom:1px solid #c5c6bc;white-spa
  .option{font-size:14px;padding:11px 12px;gap:10px}
  .hint{font-size:10px;margin:12px 0 10px}
  .pair{grid-template-columns:1fr 10px 52%;gap:5px;font-size:13px}
- .pair select{font-size:13px;padding:11px 4px}
+ .pair span{overflow-wrap:anywhere;hyphens:auto}
  .solution,.why,.solutions p,details p{font-size:14px}
  .outcome{font-size:15px;padding:13px}
  .dest{gap:8px}

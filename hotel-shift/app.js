@@ -29,14 +29,14 @@ const paths={
 const icon=(name,size=21)=>`<svg aria-hidden="true" focusable="false" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 const brand=`<div class="brand"><svg viewBox="0 0 64 54" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M26 42 4 26Q0 17 10 16q0-9 10-9 3-7 12-4 9-3 12 4 10 0 10 9 10 1 6 10L38 42Z"/><path d="M32 42V3M20 7l10 35M10 16l18 26M44 7 34 42m20-26L36 42M25 41q-4 7 1 9l6-2 6 2q5-2 1-9"/></svg><div>Ривьера<span aria-hidden="true">${icon('star',10).repeat(5)}</span></div></div>`;
 const sites=[
-  {name:'Гранд-отель',ico:'hotel',who:'Алина',role:'Старший администратор',intro:'В отеле начинается большой заезд. Помогите Алине подготовить команду службы приёма и размещения.',win:'Стойка готова к заезду. Алина передала вам ключ от главного корпуса.'},
+  {name:'Гранд-отель',ico:'hotel',who:'Алина',role:'Администратор отеля',intro:'В отеле начинается большой заезд. Помогите Алине подготовить команду службы приёма и размещения.',win:'Стойка готова к заезду. Алина передала вам ключ от главного корпуса.'},
   {name:'Туркомплекс',ico:'sun',who:'Михаил',role:'Координатор экскурсий',intro:'На причале открывается сезон прогулок. Вместе с Михаилом подготовьте сотрудников экскурсионного бюро.',win:'Михаил собрал команду у причала и вручил вам ключ от экскурсионного бюро.'},
   {name:'Ресторан',ico:'food',who:'Вера',role:'Метрдотель',intro:'В ресторане при отеле готовятся к банкету. Вере нужна помощь с работой смены и подготовкой официантов.',win:'Вера встречает гостей на террасе. Ключ от ресторана теперь у вас.'}
 ];
 const labels=['ПК-1.1','ПК-1.2','УК-6.1','УК-6.2'];
 const themes=['Подбор и адаптация','Управление работой служб','Самоконтроль и развитие','Обучение и карьера'];
 let run=null, current=0, sound=false, audioCtx, roster=[];
-const storage='riviera:shift:1';
+const storage=new URLSearchParams(location.search).has('demo')?'riviera:demo:1':'riviera:shift:1';
 const save=()=>{try{if(run)sessionStorage.setItem(storage,JSON.stringify(run));else sessionStorage.removeItem(storage)}catch{}};
 function sfx(hit){
   if(!sound)return;
@@ -147,7 +147,7 @@ function taskHtml(t,j,compound){
    body=shuffle([...t.ok,...t.other]).map(v=>`<label class="option"><input type="${t.kind==='one'?'radio':'checkbox'}" name="${prefix}" value="${esc(v)}"><span class="tick">${icon('check',15)}</span><span>${v}</span></label>`).join('');
  }else if(t.kind==='pairs'){
    const options=shuffle(t.pairs.map(p=>p[1])).map(v=>`<option>${esc(v)}</option>`).join('');
-   body=t.pairs.map(([left],i)=>`<label class="pair"><span>${left}</span><b>=</b><select name="${prefix}p${i}"><option value="">Выберите…</option>${options}</select></label>`).join('');
+   body=t.pairs.map(([left],i)=>`<label class="pair"><span>${left}</span><b>=</b><span class="pickbox"><span aria-hidden="true">Выберите…</span><select name="${prefix}p${i}"><option value="">Выберите…</option>${options}</select></span></label>`).join('');
  }else{
    body=`<div class="entry"><input type="text" name="${prefix}" aria-label="${esc(t.ask)}" maxlength="${t.kind==='number'?5:90}" placeholder="${t.kind==='number'?'0':'Ваш ответ'}" ${t.kind==='number'?'inputmode="numeric"':''} autocomplete="off" spellcheck="false"><b>${t.unit||''}</b></div>`;
  }
@@ -188,7 +188,14 @@ function play(){
  </article></section>`);
  if(shown)return;
  const form=$('#answers');
- form.oninput=form.onchange=()=>validate(q);
+ form.oninput=form.onchange=e=>{
+  if(e.target.tagName==='SELECT'){
+   const s=e.target;
+   s.previousElementSibling.textContent=s.value||'Выберите…';
+   s.parentElement.classList.toggle('chosen',!!s.value);
+  }
+  validate(q);
+ };
  form.onsubmit=e=>{
   e.preventDefault();
   if(run.phase!=='play'||!validate(q))return;
@@ -254,6 +261,7 @@ function confirmLeave(repeat){
 function teacher(){
  page('inside',`<header>${brand}<a class="ghost" href="./">К игре ${icon('next',17)}</a></header>
  <section class="sheet teacher"><div class="mini">43.03.03 · Гостиничное дело</div><h2>Ведомость группы</h2>
+ <a class="classlink" href="classroom.html" target="_blank" rel="noopener">Показать QR-код группе ${icon('next',17)}</a>
  <p>Попросите студентов передать вам итог через кнопку «Скопировать итог» или прислать сохранённый отчёт. Вставьте строки вместе или выберите несколько файлов сразу. Каждая попытка попадёт в отдельную строку.</p>
  <textarea rows="3" aria-label="Итоги студентов" placeholder="Вставьте сюда одну или несколько строк с итогами"></textarea>
  <div class="actions"><button class="primary" data-action="add">Добавить итоги</button>
