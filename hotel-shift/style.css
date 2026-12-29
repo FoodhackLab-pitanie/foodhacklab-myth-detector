@@ -370,3 +370,40 @@ td,th{text-align:left;padding:10px 6px;border-bottom:1px solid #c5c6bc;white-spa
 .award .tier4,.keyRing .tier4{background:#ffcf80;color:#71490d}
 @media(max-width:780px){.collection{display:grid;grid-template-columns:1fr}.award>div{flex:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px}.award{font-size:14px}.award>span{width:33px;height:33px}}
 @media(min-width:901px) and (max-width:960px){.fields{gap:8px;grid-template-columns:1fr 1.1fr}.fields label{min-width:0}.fields label>span svg{display:none}.fields input::placeholder{font-size:13px}}
+
+/* Письменное решение и разбор с преподавателем */
+.ask{display:block;font-size:18px;font-weight:700;line-height:1.45}
+.guide,.sendNote{font-size:15px;line-height:1.5;color:#485f65;margin:12px 0}
+.practical h2{margin:25px 0 18px}
+.practical .paper{display:flex;flex-direction:column;justify-content:center}
+.practical textarea{margin:15px 0 0;min-height:145px;line-height:1.55;font-size:16px;display:block}
+textarea:focus-visible{outline:2px solid #268273;outline-offset:2px}
+.noteRow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:8px}
+#nchars{white-space:nowrap}
+#writtenError:not(:empty){color:var(--red);font-size:14px;margin-top:10px}
+.clue,.debrief{border:1px solid #cfc4ad;border-radius:12px;margin-top:14px;background:#f8f1df;padding:0 14px}
+.clue summary,.debrief summary{color:#315659;min-height:46px;line-height:1.45}
+.clue summary:after,.debrief summary:after{margin-left:auto}
+.clue[open] summary:after,.debrief[open] summary:after{content:"−"}
+.clue p,.debrief p{margin:0 0 14px;font-size:15px}
+.debrief h4{margin:14px 0 7px}
+.debrief ul{margin:0 0 15px;padding-left:20px}
+.debrief .fine,details .fine{font-size:13px}
+.quote{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #267768;background:#fdfbf4;border-radius:0 9px 9px 0;padding:13px 16px}
+.sheet.teacher{max-width:1100px}
+.inspect{color:#0d6556;text-decoration:underline;text-underline-offset:3px;min-height:38px}
+.grading{width:min(94vw,670px)}
+.grading .primary{margin-top:18px}
+.grading .quote{background:#e7f4ec}
+@media(max-width:540px){
+ .ask{font-size:16px}
+ .practical h2{margin-top:16px}
+ .guide,.clue p,.debrief p,.clue summary,.debrief summary{font-size:14px}
+ .clue,.debrief{padding:0 12px}
+ .noteRow small{font-size:12px}
+ .practical textarea{min-height:132px}
+ .teacher .gridScroll{margin-inline:-8px}
+ .teacher th,.teacher td{padding:6px}
+ .teacher table{font-size:12px}
+ .stats span{font-size:clamp(12px,3.15vw,14px)}
+}

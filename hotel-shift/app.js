@@ -1,10 +1,10 @@
 'use strict';
-const {bank,plans}=DUTY;
+const {bank,plans,practice}=DUTY;
 const $=s=>document.querySelector(s);
 const all=s=>Array.from(document.querySelectorAll(s));
 const app=$('#app'), dialog=$('#dialog');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[.,!?]+$/,'').trim().replace(/\s+/g,' ');
+const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/ё/g,'е').trim().replace(/^[«"“]+|[.,!?»"”]+$/g,'').trim().replace(/\s+/g,' ');
 const shuffle=arr=>{const copy=arr.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy};
 const paths={
   key:'<circle cx="16.4" cy="7.6" r="5.3"/><path d="m12.6 11.4-10.2 10.2m1.7-1.7L7 22.7m.3-6 2.7 2.7"/><circle cx="17.7" cy="6.3" r=".7"/>',
@@ -36,7 +36,7 @@ const sites=[
 const labels=['ПК-1.1','ПК-1.2','УК-6.1','УК-6.2'];
 const themes=['Подбор и адаптация','Управление работой служб','Самоконтроль и развитие','Обучение и карьера'];
 let run=null, current=0, sound=false, audioCtx, roster=[];
-const storage=new URLSearchParams(location.search).has('demo')?'riviera:demo:1':'riviera:shift:1';
+const storage=new URLSearchParams(location.search).has('demo')?'riviera:demo:2':'riviera:shift:2';
 const save=()=>{try{if(run)sessionStorage.setItem(storage,JSON.stringify(run));else sessionStorage.removeItem(storage)}catch{}};
 function sfx(hit){
   if(!sound)return;
@@ -68,8 +68,8 @@ function modal(title,html,kind=''){
   dialog.scrollTop=0;
 }
 function help(){
-  modal('Как играть',`<p>Вы управляете персоналом курорта «Ривьера». За смену нужно обойти три службы и помочь каждой принять четыре решения.</p>
-  <ol><li>Введите номер по списку и первую букву фамилии. Номеру соответствует один из пяти вариантов.</li><li>Нажмите на метку, чтобы выбрать первую локацию, или начните с гранд-отеля. После четырёх решений вы получите ключ. За четыре верных ответа служба вручит золотой ключ, за три — серебряный, за остальные результаты — бронзовый.</li><li>За полностью верный ответ начисляется один балл. В заданиях с несколькими вариантами, парами и тремя частями должны быть верны все элементы. После проверки изменить ответ нельзя.</li><li>В конце покажите итог преподавателю или передайте сохранённый отчёт. Повторная смена откроет следующий вариант.</li></ol>
+  modal('Как играть',`<p>Вы управляете персоналом курорта «Ривьера». В каждой из трёх служб примите четыре решения. Затем решите одну ситуационную задачу своими словами.</p>
+  <ol><li>Введите номер по списку и первую букву фамилии. Номеру соответствует один из пяти вариантов.</li><li>Нажмите на метку, чтобы выбрать первую локацию, или начните с гранд-отеля. После четырёх решений вы получите ключ. За четыре верных ответа служба вручит золотой ключ, за три — серебряный, за остальные результаты — бронзовый.</li><li>За полностью верный ответ начисляется один балл. Если в задании несколько ответов, пар или частей, верными должны быть все. В заданиях на термин можно открыть подсказку. После проверки изменить ответ нельзя.</li><li>В финале напишите два-три предложения. Подсказка поможет построить ответ. Преподаватель оценит его отдельно по двум критериям. Максимум за тест — 12 баллов, за решение ситуации — 2.</li><li>Передайте преподавателю весь скопированный итог или файл отчёта. Повторная смена откроет следующий вариант.</li></ol>
   <p>Лимита времени нет. Прогресс сохраняется при обновлении страницы в этой вкладке, если браузер разрешает хранение данных. Результаты автоматически никуда не отправляются.</p>
   <p class="fine">БТ 43.03.03 ГД Б1ВФ6 · Управление персоналом гостиничной индустрии. Профиль «Гостинично-ресторанная деятельность». Компетенции ПК-1 и УК-6.</p><button class="primary" data-action="close">Понятно ${icon('check')}</button>`);
 }
@@ -85,8 +85,8 @@ function home(){
   page('welcome',`${header()}${pins()}<section class="intro">
     <div class="eyebrow">Управление персоналом</div>
     <h1>Большая <i>смена</i></h1>
-    <p class="brief">Вы — управляющий курортом «Ривьера». Помогите команде встретить гостей и соберите три ключа от служб курорта.</p>
-    <div class="stats"><span>${icon('pin',17)}3 локации</span><span>${icon('list',17)}12 заданий</span><span>${icon('time',17)}8–10 минут</span></div>
+    <p class="brief">Вы — управляющий курортом «Ривьера». Соберите три ключа от служб курорта и опишите своё решение в финальной ситуации.</p>
+    <div class="stats"><span>${icon('pin',17)}3 локации</span><span>${icon('help',17)}12 вопросов</span><span>${icon('list',17)}1 задача</span></div>
     <form id="login" autocomplete="off" novalidate>
       <div class="fields">
       <label>Номер по списку<span>${icon('hash',19)}<input name="num" id="num" maxlength="5" inputmode="numeric" placeholder="Например, 12" required></span></label>
@@ -141,7 +141,7 @@ function mapScreen(){
 }
 function taskHtml(t,j,compound){
  const prefix='q'+j;
- const hint={one:'Один ответ',multi:'Выберите несколько ответов',pairs:'Выберите вариант для каждой строки',word:'Короткий ответ',number:'Введите целое число'}[t.kind];
+ const hint={one:'Один ответ',multi:'Выберите несколько ответов',pairs:'Выберите вариант для каждой строки',word:'Впишите термин',number:'Введите целое число'}[t.kind];
  let body;
  if(t.kind==='one'||t.kind==='multi'){
    body=shuffle([...t.ok,...t.other]).map(v=>`<label class="option"><input type="${t.kind==='one'?'radio':'checkbox'}" name="${prefix}" value="${esc(v)}"><span class="tick">${icon('check',15)}</span><span>${v}</span></label>`).join('');
@@ -149,9 +149,9 @@ function taskHtml(t,j,compound){
    const options=shuffle(t.pairs.map(p=>p[1])).map(v=>`<option>${esc(v)}</option>`).join('');
    body=t.pairs.map(([left],i)=>`<label class="pair"><span>${left}</span><b>=</b><span class="pickbox"><span aria-hidden="true">Выберите…</span><select name="${prefix}p${i}"><option value="">Выберите…</option>${options}</select></span></label>`).join('');
  }else{
-   body=`<div class="entry"><input type="text" name="${prefix}" aria-label="${esc(t.ask)}" maxlength="${t.kind==='number'?5:90}" placeholder="${t.kind==='number'?'0':'Ваш ответ'}" ${t.kind==='number'?'inputmode="numeric"':''} autocomplete="off" spellcheck="false"><b>${t.unit||''}</b></div>`;
+   body=`<div class="entry"><input type="text" name="${prefix}" aria-label="${esc(t.ask)}" maxlength="${t.kind==='number'?5:90}" placeholder="${t.kind==='number'?'0':'Название термина'}" ${t.kind==='number'?'inputmode="numeric"':''} autocomplete="off" spellcheck="false"><b>${t.unit||''}</b></div>`;
  }
- return `<fieldset><legend>${compound?(j+1)+'. ':''}${t.ask}</legend><div class="hint">${hint}</div>${body}</fieldset>`;
+ return `<fieldset><legend>${compound?(j+1)+'. ':''}${t.ask}</legend><div class="hint">${hint}</div>${body}${t.hint?`<details class="clue"><summary>${icon('help',18)}Подсказка</summary><p>${t.hint}</p></details>`:''}</fieldset>`;
 }
 function marked(t,answers){
  if(t.kind==='number')return /^\d+$/.test(answers[0])&&Number(answers[0])===Number(t.ok[0]);
@@ -214,45 +214,109 @@ function feedback(q,r){
  const end=run.records.length===12,key=bySite(run.site).length===4;
  return `<div class="outcome ${r.ok?'yes':'no'}">${icon(r.ok?'check':'close',23)}${r.ok?'Верное решение · +1 балл':'Есть ошибка · 0 баллов'}</div>
  <div class="hint">Правильный ответ</div>${answerDetails(q,r)}<p class="why">${q.why}</p>
- <button class="primary" data-action="next">${end?'Завершить смену':key?'Получить ключ':'Следующая ситуация'} ${icon(key?'key':'next')}</button>`;
+ <button class="primary" data-action="next">${end?'Перейти к итоговой задаче':key?'Получить ключ':'Следующая ситуация'} ${icon(key?'key':'next')}</button>`;
 }
 function next(){
  if(!run||run.phase!=='reveal')return;
- if(run.records.length===12){run.finished=Date.now();return results()}
+ if(run.records.length===12)return writeCase();
  if(bySite(run.site).length===4)return mapScreen();
  run.phase='play';play();
 }
 function totals(){
  return labels.map((l,i)=>score(run.records.filter(r=>bank[r.id].indicator===i)));
 }
-function report(){
+function writeCase(){
+ const q=practice[run.v],s=sites[q.site];
+ run.phase='practice';
+ run.draft=run.draft||'';
+ save();
+ page('inside',`${header(countInfo())}
+ <section class="desk practical">
+ <aside style="--person:url(assets/team-${q.site}.webp)">
+ <div class="loc">${icon(s.ico,18)} ${s.name}</div>
+ <div class="staff"><div class="who">${s.who} <small>${s.role}</small></div><p>«${q.situation}»</p></div>
+ </aside>
+ <article class="paper">
+ <div class="track"><strong>${s.name}</strong><span>Итоговая задача</span></div>
+ <h2>${q.title}</h2>
+ <form id="written">
+ <label for="decision" class="ask">${q.ask}</label>
+ <div class="guide">Напишите решение своими словами. Достаточно двух-трёх предложений.</div>
+ <details class="clue"><summary>${icon('help',18)}Подсказка</summary><p>${q.hint}</p></details>
+ <textarea id="decision" name="decision" maxlength="900" rows="5" placeholder="Моё решение…" aria-describedby="manual" required>${esc(run.draft)}</textarea>
+ <div class="noteRow"><small id="manual">Преподаватель проверит ответ отдельно от теста.</small><small id="nchars"></small></div>
+ <div role="alert" id="writtenError"></div>
+ <button type="submit" class="primary">Завершить смену ${icon('check')}</button>
+ </form></article></section>`);
+ const field=$('#decision');
+ const edit=()=>{
+  run.draft=field.value;
+  $('#nchars').textContent=field.value.length+' / 900';
+  $('#writtenError').textContent='';
+  save();
+ };
+ field.oninput=edit;
+ edit();
+ $('#written').onsubmit=e=>{
+  e.preventDefault();
+  if(run.phase!=='practice')return;
+  const answer=field.value.trim();
+  if(!/[а-яёa-z]/i.test(answer)||answer.split(/\s+/).length<2){
+   $('#writtenError').textContent='Опишите своё решение. Укажите, что вы сделаете и почему.';
+   field.focus();return;
+  }
+  run.decision=answer;
+  delete run.draft;
+  run.finished=Date.now();
+  results();
+ };
+}
+function practiceOutcome(){
+ const q=practice[run.v];
+ return `<details class="debrief"><summary>${icon('list',19)}<span>Ваше решение · ${q.title}</span></summary>
+ <p>${q.situation}</p><p><strong>${q.ask}</strong></p>
+ <p class="quote">${esc(run.decision)}</p>
+ <h4>Один из возможных вариантов</h4><p>${q.example}</p>
+ <h4>Критерии проверки</h4><ul>${q.criteria.map(c=>'<li>'+c+'</li>').join('')}</ul>
+ <p class="fine">${q.source}</p></details>`;
+}
+function copyText(){
  const stamp=new Date(run.finished).toISOString();
- return ['Ривьера · № '+run.n+' '+run.letter+' · Вариант '+(run.v+1)+' · '+score(run.records)+'/12 · '+totals().map((n,i)=>labels[i]+' '+n+'/3').join(' · ')+' · '+stamp,
- 'Большая смена. Управление персоналом гостиничной индустрии, 43.03.03',
+ const summary='Ривьера · № '+run.n+' '+run.letter+' · Вариант '+(run.v+1)+' · '+score(run.records)+'/12 · '+totals().map((n,i)=>labels[i]+' '+n+'/3').join(' · ')+' · '+stamp;
+ return [summary,'Задача · '+practice[run.v].title,'Решение · '+run.decision.replace(/\s+/g,' ')].join('\n');
+}
+function report(){
+ const q=practice[run.v];
+ return [copyText(),'','Большая смена. Управление персоналом гостиничной индустрии, 43.03.03',
  'Завершено '+new Date(run.finished).toLocaleString('ru-RU'),
- ...run.records.map(r=>sites[r.site].name+' — '+bank[r.id].title+' — '+(r.ok?'1 балл':'0 баллов'))].join('\n');
+ 'Тестовые задания',
+ ...run.records.map(r=>sites[r.site].name+' — '+bank[r.id].title+' — '+(r.ok?'1 балл':'0 баллов')),
+ '','Ситуационная задача. Проверяется преподавателем отдельно.',
+ q.situation,q.ask,'Критерии проверки',...q.criteria.map((s,i)=>(i+1)+'. '+s),q.source].join('\n');
 }
 function download(filename,data,mime){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF',data],{type:mime+';charset=utf-8'}));a.download=filename;
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
 async function copyReport(){
- const value=report().split('\n')[0];
- try{await navigator.clipboard.writeText(value);$('#copied').textContent='Итог скопирован. Его можно передать преподавателю.'}
- catch{modal('Итог смены','<p>Скопируйте эту строку для преподавателя.</p><textarea readonly rows="5">'+esc(value)+'</textarea>');$('dialog textarea').select()}
+ const value=copyText();
+ try{await navigator.clipboard.writeText(value);$('#copied').textContent='Скопированы все три строки. Передайте их преподавателю.'}
+ catch{modal('Итог смены','<p>Скопируйте весь текст для преподавателя, включая решение задачи.</p><textarea readonly rows="5">'+esc(value)+'</textarea>');$('dialog textarea').select()}
 }
 function results(){
  run.phase='end';save();const total=score(run.records);
  const missed=run.records.filter(r=>!r.ok);
  page('inside',`${header()}<section class="sheet">
  <div class="summary"><div class="medal"><strong>${total}</strong>из 12</div><div><div class="mini">Курорт «Ривьера» · ${idLabel()} · Вариант ${run.v+1}</div>
- <h2>Смена завершена</h2><div class="resultStats">${icon('key',20)} ${Math.round(total/12*100)}% верных решений</div></div></div>
+ <h2>Смена завершена</h2><div class="resultStats">${icon('key',20)} ${Math.round(total/12*100)}% верных ответов в тесте</div></div></div>
  ${collected()}<div class="breakdown">${totals().map((n,i)=>`<div><small>${labels[i]}</small><b>${n} / 3</b><span>${themes[i]}</span><div class="bar"><div style="width:${100*n/3}%"></div></div></div>`).join('')}</div>
- <p>${missed.length?'Разберите ошибки и передайте итог преподавателю.':'Все решения верны. Передайте итог преподавателю.'} Отчёт остаётся на вашем устройстве.</p>
+ <p>${missed.length?'Разбор ошибок доступен в журнале смены.':'Все ответы в тесте верны.'} Ситуационную задачу преподаватель проверит отдельно и выставит от 0 до 2 баллов.</p>
+ ${practiceOutcome()}
+ <p class="sendNote">Передайте преподавателю файл отчёта или скопируйте итог целиком. В него входит и письменный ответ.</p>
  <div class="actions"><button class="primary" data-action="download">${icon('save')}Сохранить отчёт</button><button class="secondary" data-action="copy">${icon('copy')}Скопировать итог</button></div>
  <small id="copied" aria-live="polite"></small>
- <h3>Журнал смены</h3>
- ${run.records.map((r,k)=>{const q=bank[r.id];return `<details><summary class="${r.ok?'pass':'fail'}">${icon(r.ok?'check':'close',18)}<span>${k+1}. ${q.title}</span><small>${labels[q.indicator]}</small></summary><p>${q.situation}</p>${q.tasks.length===1?'<p>'+q.tasks[0].ask+'</p>':''}${answerDetails(q,r)}<p>${q.why}</p></details>`}).join('')}
+ <h3>Журнал смены</h3><p class="fine">Откройте вопрос, чтобы увидеть ответ и источник. БТ — база тестовых заданий, ОМ — оценочные материалы дисциплины.</p>
+ ${run.records.map((r,k)=>{const q=bank[r.id];return `<details><summary class="${r.ok?'pass':'fail'}">${icon(r.ok?'check':'close',18)}<span>${k+1}. ${q.title}</span><small>${labels[q.indicator]}</small></summary><p>${q.situation}</p>${q.tasks.length===1?'<p>'+q.tasks[0].ask+'</p>':''}${answerDetails(q,r)}<p>${q.why}</p><p class="fine">Источник — ${q.source}</p></details>`}).join('')}
  <div class="actions"><button class="secondary" data-action="leave">Другой участник</button><button class="primary" data-action="repeat">Следующая смена ${icon('next')}</button></div></section>`);
 }
 function confirmLeave(repeat){
@@ -262,12 +326,12 @@ function teacher(){
  page('inside',`<header>${brand}<a class="ghost" href="./">К игре ${icon('next',17)}</a></header>
  <section class="sheet teacher"><div class="mini">43.03.03 · Гостиничное дело</div><h2>Ведомость группы</h2>
  <a class="classlink" href="classroom.html" target="_blank" rel="noopener">Показать QR-код группе ${icon('next',17)}</a>
- <p>Попросите студентов передать вам итог через кнопку «Скопировать итог» или прислать сохранённый отчёт. Вставьте строки вместе или выберите несколько файлов сразу. Каждая попытка попадёт в отдельную строку.</p>
- <textarea rows="3" aria-label="Итоги студентов" placeholder="Вставьте сюда одну или несколько строк с итогами"></textarea>
+ <p>Попросите студентов нажать «Скопировать итог» и прислать текст целиком или передать вам файл отчёта. Вставьте итоги вместе или выберите сразу несколько файлов. В каждой строке нажмите «Проверить», чтобы прочитать письменное решение и отметить выполненные критерии.</p>
+ <textarea id="importText" rows="4" aria-label="Итоги студентов" placeholder="Вставьте сюда итоги вместе с письменными ответами"></textarea>
  <div class="actions"><button class="primary" data-action="add">Добавить итоги</button>
  <label class="secondary">Выбрать отчёты<input class="upload" id="upload" type="file" accept=".txt,text/plain" multiple></label></div>
  <p id="status" role="status"></p><div id="table"></div>
- <p class="fine">Максимум — 12 баллов, по 3 за каждый индикатор. Данные хранятся только в памяти этой страницы. Скачайте ведомость до перезагрузки или закрытия вкладки. Игра не проверяет личность участника и подлинность присланного отчёта.</p></section>`);
+ <p class="fine">Тест — до 12 баллов, по 3 за каждый индикатор. Ситуационная задача — отдельно до 2 баллов. Для отчётов без решения появится отметка «Нет текста». Данные хранятся только в памяти этой страницы. Скачайте ведомость до перезагрузки или закрытия вкладки. Игра не проверяет личность участника и подлинность присланного отчёта.</p></section>`);
  $('#upload').onchange=async e=>{
   let content='',bad=0;
   for(const file of e.target.files){
@@ -278,33 +342,85 @@ function teacher(){
  drawRoster();
 }
 function addRows(input,bad=0){
- const regex=/Ривьера · № ([1-9]\d{0,4}) ([А-ЯЁA-Z]) · Вариант ([1-5]) · (\d{1,2})\/12 · ПК-1\.1 ([0-3])\/3 · ПК-1\.2 ([0-3])\/3 · УК-6\.1 ([0-3])\/3 · УК-6\.2 ([0-3])\/3 · (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)/g;
- let added=0,duplicates=0;
- for(const m of input.matchAll(regex)){
-  if(+m[4]!==m.slice(5,9).reduce((s,k)=>s+Number(k),0)||!Number.isFinite(Date.parse(m[9]))){bad++;continue}
-  if(roster.some(r=>r[0]===m[0])){duplicates++;continue}
-  roster.push(Array.from(m));added++;
+ // Первая строка совпадает с форматом первой версии. Решение привязано к варианту и времени попытки.
+ const regex=/Ривьера · № ([1-9]\d{0,4}) ([А-ЯЁA-Z]) · Вариант ([1-5]) · (\d{1,2})\/12 · ПК-1\.1 ([0-3])\/3 · ПК-1\.2 ([0-3])\/3 · УК-6\.1 ([0-3])\/3 · УК-6\.2 ([0-3])\/3 · (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)/;
+ let added=0,duplicates=0,updated=0;
+ const blocks=input.replace(/\r\n?/g,'\n').split(/\n(?=[^\n]*?Ривьера · № )/);
+ for(const block of blocks){
+  if(!block.includes('Ривьера · №'))continue;
+  const m=regex.exec(block);
+  if(!m||+m[4]!==m.slice(5,9).reduce((s,k)=>s+Number(k),0)||!Number.isFinite(Date.parse(m[9]))){bad++;continue}
+  const q=practice[+m[3]-1];
+  const note=block.slice(m.index+m[0].length).trimStart();
+  const match=note.match(/^Задача · ([^\n]+)\nРешение · ([^\n]+)/);
+  const answer=match?.[2].trim()||'';
+  if(note.startsWith('Задача ·')&&(!match||match[1].trim()!==q.title||answer.length>900)){bad++;continue}
+  const old=roster.find(r=>r[0]===m[0]);
+  if(old){
+   if(answer&&!old.answer){old.answer=answer;updated++}
+   else if(answer&&old.answer!==answer)bad++;
+   else duplicates++;
+   continue;
+  }
+  const row=Array.from(m);row.answer=answer;row.review=null;
+  roster.push(row);added++;
  }
- bad+=Math.max(0,(input.match(/Ривьера · №/g)||[]).length-Array.from(input.matchAll(regex)).length);
- $('#status').textContent=added||duplicates||bad?`Добавлено — ${added}. Повторов — ${duplicates}. Некорректных отчётов — ${bad}.`:'Не найдено итогов. Скопируйте полную строку из игры.';
- if(added&&!bad)$('textarea').value='';
+ $('#status').textContent=added||duplicates||updated||bad?`Добавлено — ${added}. Дополнено — ${updated}. Повторов — ${duplicates}. Некорректных отчётов — ${bad}.`:'Не найдено итогов. Скопируйте текст из игры целиком.';
+ if((added||updated)&&!bad)$('#importText').value='';
  roster.sort((a,b)=>Number(a[1])-Number(b[1])||a[9].localeCompare(b[9]));drawRoster();
 }
-const heading=['№','Буква','Вариант','Баллы','Процент',...labels,'Завершено'];
+const heading=['№','Буква','Вариант','Тест из 12','Процент',...labels,'Завершено'];
 const values=r=>[...r.slice(1,5),Math.round(Number(r[4])*100/12)+'%',...r.slice(5,9),new Date(r[9]).toLocaleString('ru-RU')];
+const grade=r=>r.review?r.review.filter(Boolean).length:null;
+function review(i){
+ const r=roster[i];
+ if(!r?.answer)return;
+ const q=practice[+r[3]-1];
+ modal('Проверка решения',`
+ <p class="mini">№ ${r[1]} · ${r[2]} · Вариант ${r[3]}</p>
+ <h3>${q.title}</h3><p>${q.situation}</p><p><strong>${q.ask}</strong></p>
+ <div class="hint">Ответ студента</div><p class="quote">${esc(r.answer)}</p>
+ <details class="clue"><summary>Пример решения</summary><p>${q.example}</p><p class="fine">${q.source}</p></details>
+ <p>Отметьте выполненные критерии. Каждый даёт один балл. Допустимы другие обоснованные решения.</p>
+ <form id="rubric">${q.criteria.map((c,k)=>`<label class="option"><input type="checkbox" name="c${k}" ${r.review?.[k]?'checked':''}><span class="tick">${icon('check',15)}</span><span>${c}</span></label>`).join('')}
+ <button class="primary" type="submit">Сохранить оценку ${icon('check')}</button></form>`,'grading');
+ $('#rubric').onsubmit=e=>{
+  e.preventDefault();
+  r.review=q.criteria.map((_,k)=>e.target.elements['c'+k].checked);
+  dialog.close();drawRoster();
+  $('#status').textContent='Задача участника № '+r[1]+' '+r[2]+' проверена. Результат — '+grade(r)+' из 2.';
+ };
+}
 function drawRoster(){
  $('#table').innerHTML=roster.length?`<h3>Попыток в ведомости — ${roster.length}</h3>
- <div class="gridScroll"><table><thead><tr>${heading.map(v=>'<th>'+v+'</th>').join('')}<th></th></tr></thead><tbody>
- ${roster.map((r,i)=>`<tr>${values(r).map(v=>'<td>'+esc(v)+'</td>').join('')}<td><button class="remove" data-action="remove" data-site="${i}" aria-label="Удалить строку ${i+1}">${icon('close',17)}</button></td></tr>`).join('')}
+ <div class="gridScroll"><table><thead><tr>${[...heading.slice(0,4),'Задача из 2',...heading.slice(4)].map(v=>'<th>'+v+'</th>').join('')}<th></th></tr></thead><tbody>
+ ${roster.map((r,i)=>{
+  const cells=values(r).map(v=>'<td>'+esc(v)+'</td>');
+  const task=r.answer?`<button class="inspect" data-action="review" data-site="${i}">${r.review?grade(r)+' / 2 · Изменить':'Проверить'}</button>`:'Нет текста';
+  cells.splice(4,0,'<td>'+task+'</td>');
+  return `<tr>${cells.join('')}<td><button class="remove" data-action="remove" data-site="${i}" aria-label="Удалить строку ${i+1}">${icon('close',17)}</button></td></tr>`;
+ }).join('')}
  </tbody></table></div><button data-action="csv" class="primary">${icon('save')}Скачать ведомость CSV</button>`:'';
+}
+function csvData(){
+ const cell=v=>{
+  let text=String(v);
+  if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text))text="'"+text;
+  return '"'+text.replace(/"/g,'""')+'"';
+ };
+ const rows=roster.map(r=>{
+  const q=practice[+r[3]-1];
+  return [...values(r),r.answer?q.title:'',r.answer,grade(r)??(r.answer?'Не проверено':'Нет текста'),...q.criteria.flatMap((c,i)=>[r.answer?c:'',r.review?Number(r.review[i]):''])];
+ });
+ return [[...heading,'Ситуационная задача','Ответ студента','Задача из 2','Критерий 1','Балл 1','Критерий 2','Балл 2'],...rows].map(row=>row.map(cell).join(';')).join('\r\n');
 }
 const actions={
  sound:()=>{sound=!sound;const btn=$('#sound');btn.setAttribute('aria-pressed',String(sound));btn.setAttribute('aria-label',(sound?'Выключить':'Включить')+' звуки');btn.innerHTML=icon(sound?'sound':'mute',20);sfx(true)},
  help,close:()=>dialog.close(),spot:preview,go:i=>{dialog.close();move(i)},next,leave:()=>confirmLeave(false),repeat:()=>confirmLeave(true),
  leaveYes:()=>{dialog.close();home()},repeatYes:()=>{dialog.close();begin(run.n,run.letter,(run.v+1)%5,0)},
  download:()=>download('Riviera-'+run.n+'-'+run.letter+'-v'+(run.v+1)+'.txt',report(),'text/plain'),
- copy:copyReport,add:()=>addRows($('textarea').value),remove:i=>{roster.splice(i,1);drawRoster()},
- csv:()=>download('Riviera.csv',[heading,...roster.map(values)].map(row=>row.join(';')).join('\r\n'),'text/csv')
+ copy:copyReport,review,add:()=>addRows($('#importText').value),remove:i=>{roster.splice(i,1);drawRoster()},
+ csv:()=>download('Riviera.csv',csvData(),'text/csv')
 };
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;
@@ -316,6 +432,7 @@ function restore(){
  try{
   run=JSON.parse(sessionStorage.getItem(storage));
   if(run&&Number.isInteger(run.n)&&run.n>0&&run.n<=99999&&/^[А-ЯЁA-Z]$/.test(run.letter)&&plans[run.v]&&Array.isArray(run.records)){
+   if(run.phase==='practice')return writeCase();
    if(run.phase==='end')return results();
    if(run.phase==='map')return mapScreen();
    if(['play','reveal'].includes(run.phase))return play();
